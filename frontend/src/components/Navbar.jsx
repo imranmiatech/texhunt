@@ -15,11 +15,14 @@ const Navbar = () => {
     token,
     setToken,
     setCartItems,
+    userProfile,
+    setUserProfile,
   } = useContext(ShopContext);
 
   const logout = () => {
     localStorage.removeItem("token");
     setToken("");
+    setUserProfile(null);
     setCartItems({});
     setUserMenuOpen(false);
     setVisible(false);
@@ -126,13 +129,25 @@ const Navbar = () => {
               <button
                 onClick={handleUserClick}
                 aria-label="User Account"
-                className="p-2 rounded-full hover:bg-gray-100 transition active:scale-95 flex items-center"
+                className="p-1.5 rounded-full hover:bg-gray-100 transition active:scale-95 flex items-center cursor-pointer"
               >
-                <img
-                  className="w-5 sm:w-6 opacity-80 hover:opacity-100"
-                  src={assets.user}
-                  alt="Account"
-                />
+                {token && userProfile?.avatar ? (
+                  <img
+                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover border border-gray-300"
+                    src={userProfile.avatar}
+                    alt={userProfile.name || "Account"}
+                  />
+                ) : token && userProfile?.name ? (
+                  <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-black text-white text-xs font-bold flex items-center justify-center">
+                    {userProfile.name.trim().charAt(0).toUpperCase()}
+                  </span>
+                ) : (
+                  <img
+                    className="w-5 sm:w-6 opacity-80 hover:opacity-100"
+                    src={assets.user}
+                    alt="Account"
+                  />
+                )}
               </button>
 
               {/* Dropdown Menu (Opens on Click for Mobile, Hover for Desktop) */}
@@ -142,7 +157,26 @@ const Navbar = () => {
                     userMenuOpen ? "block" : "hidden sm:group-hover:block"
                   }`}
                 >
-                  <div className="flex flex-col gap-1 w-44 py-2 px-3 bg-white text-gray-700 rounded-xl shadow-2xl border border-gray-100 text-xs sm:text-sm animate-in fade-in zoom-in-95 duration-150">
+                  <div className="flex flex-col gap-1 w-52 py-2 px-3 bg-white text-gray-700 rounded-xl shadow-2xl border border-gray-100 text-xs sm:text-sm animate-in fade-in zoom-in-95 duration-150">
+                    {userProfile && (
+                      <div className="px-2 py-1.5 border-b border-gray-100 mb-1">
+                        <p className="font-bold text-gray-900 truncate text-xs sm:text-sm">
+                          {userProfile.name}
+                        </p>
+                        <p className="text-[11px] text-gray-400 truncate">
+                          {userProfile.email}
+                        </p>
+                      </div>
+                    )}
+                    <button
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        navigate("/profile");
+                      }}
+                      className="text-left w-full cursor-pointer hover:bg-gray-50 rounded-lg px-2 py-2 font-medium transition"
+                    >
+                      My Profile
+                    </button>
                     <button
                       onClick={() => {
                         setUserMenuOpen(false);
@@ -297,6 +331,34 @@ const Navbar = () => {
         <div className="p-5 border-t border-gray-100 bg-gray-50">
           {token ? (
             <div className="flex flex-col gap-2.5">
+              {userProfile && (
+                <div className="flex items-center gap-3 pb-2 border-b border-gray-200/70">
+                  {userProfile.avatar ? (
+                    <img
+                      src={userProfile.avatar}
+                      alt={userProfile.name}
+                      className="w-9 h-9 rounded-full object-cover border border-gray-200"
+                    />
+                  ) : (
+                    <div className="w-9 h-9 rounded-full bg-black text-white flex items-center justify-center text-xs font-bold">
+                      {userProfile.name?.trim().charAt(0).toUpperCase() || "U"}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-gray-900 truncate">{userProfile.name}</p>
+                    <p className="text-[11px] text-gray-500 truncate">{userProfile.email}</p>
+                  </div>
+                </div>
+              )}
+              <button
+                onClick={() => {
+                  setVisible(false);
+                  navigate("/profile");
+                }}
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-white border border-gray-200 rounded-lg text-sm font-semibold text-gray-800 shadow-xs hover:bg-gray-100 transition"
+              >
+                <span>My Profile</span>
+              </button>
               <button
                 onClick={() => {
                   setVisible(false);

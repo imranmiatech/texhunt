@@ -1,5 +1,12 @@
-import { v2 as cloudinary} from "cloudinary"
+import { v2 as cloudinary } from "cloudinary";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import productModel from "../models/productModel.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const uploadsDir = path.resolve(__dirname, "../uploads");
 
 
 // const addProduct = async (req, res) => {
@@ -99,18 +106,48 @@ const addProduct = async (req, res) => {
       });
     }
 
-    // Upload images to cloudinary
+    const hasCloudinaryConfig = Boolean(
+      process.env.CLOUDINARY_NAME &&
+      process.env.CLOUDINARY_API_KEY &&
+      process.env.CLOUDINARY_SECRET_KEY
+    );
+
+    if (!hasCloudinaryConfig && process.env.VERCEL) {
+      return res.status(500).json({
+        success: false,
+        message:
+          "Cloudinary credentials (CLOUDINARY_NAME, CLOUDINARY_API_KEY, CLOUDINARY_SECRET_KEY) are missing in environment variables",
+      });
+    }
+
+    const backendBase = (
+      process.env.BACKEND_URL || `${req.protocol}://${req.get("host")}`
+    )
+      .trim()
+      .replace(/\/+$/, "");
+
+    // Upload images to Cloudinary (or save locally in /uploads when Cloudinary keys are not set)
     const imageUrls = [];
 
     for (const key in req.files) {
       const file = req.files[key][0];
 
-      const base64 = `data:${file.mimetype};base64,${file.buffer.toString(
-        "base64"
-      )}`;
-
-      const uploadResult = await cloudinary.uploader.upload(base64);
-      imageUrls.push(uploadResult.secure_url);
+      if (hasCloudinaryConfig) {
+        const base64 = `data:${file.mimetype};base64,${file.buffer.toString(
+          "base64"
+        )}`;
+        const uploadResult = await cloudinary.uploader.upload(base64);
+        imageUrls.push(uploadResult.secure_url);
+      } else {
+        await fs.mkdir(uploadsDir, { recursive: true });
+        const safeOriginal = (file.originalname || "image.png").replace(
+          /[^a-zA-Z0-9._-]/g,
+          "_"
+        );
+        const filename = `${Date.now()}-${safeOriginal}`;
+        await fs.writeFile(path.join(uploadsDir, filename), file.buffer);
+        imageUrls.push(`${backendBase}/uploads/${filename}`);
+      }
     }
 
     const product = await productModel.create({
@@ -139,16 +176,116 @@ const addProduct = async (req, res) => {
   }
 };
 
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const listProducts = async (req, res) => {
-    try {
-        const products = await productModel.find({})
-        res.json({success: true, products})
-    } catch (error) {
-        console.log(error);
-        res.json({success:false, message:error.message})   
+  try {
+    const {
+      minPrice,
+      maxPrice,
+      category,
+      subCategory,
+      search,
+      sort,
+    } = req.query || {};
+
+    const filter = {};
+
+    // Price range filter
+    const parsedMin =
+      minPrice !== undefined && minPrice !== "" ? Number(minPrice) : null;
+    const parsedMax =
+      maxPrice !== undefined && maxPrice !== "" ? Number(maxPrice) : null;
+
+    const validMin =
+      parsedMin !== null && Number.isFinite(parsedMin) && parsedMin >= 0
+        ? parsedMin
+        : null;
+    const validMax =
+      parsedMax !== null && Number.isFinite(parsedMax) && parsedMax >= 0
+        ? parsedMax
+        : null;
+
+    if (validMin !== null || validMax !== null) {
+      let lower = validMin;
+      let upper = validMax;
+      if (lower !== null && upper !== null && lower > upper) {
+        [lower, upper] = [upper, lower];
+      }
+      filter.price = {};
+      if (lower !== null) filter.price.$gte = lower;
+      if (upper !== null) filter.price.$lte = upper;
     }
- 
-}
+
+    // Category filter (comma-separated or repeated query param)
+    if (category) {
+      const categories = (Array.isArray(category) ? category : String(category).split(","))
+        .map((c) => c.trim())
+        .filter(Boolean);
+      if (categories.length > 0) {
+        filter.category = { $in: categories };
+      }
+    }
+
+    // SubCategory / Type filter
+    if (subCategory) {
+      const subCategories = (
+        Array.isArray(subCategory) ? subCategory : String(subCategory).split(",")
+      )
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (subCategories.length > 0) {
+        filter.subCategory = { $in: subCategories };
+      }
+    }
+
+    // Search filter
+    if (search && String(search).trim()) {
+      filter.name = { $regex: escapeRegex(String(search).trim()), $options: "i" };
+    }
+
+    // Sort option
+    let sortOption = { date: -1 };
+    if (sort === "low-high") {
+      sortOption = { price: 1 };
+    } else if (sort === "high-low") {
+      sortOption = { price: -1 };
+    }
+
+    const [products, boundsAgg] = await Promise.all([
+      productModel.find(filter).sort(sortOption),
+      productModel.aggregate([
+        {
+          $group: {
+            _id: null,
+            min: { $min: "$price" },
+            max: { $max: "$price" },
+            count: { $sum: 1 },
+          },
+        },
+      ]),
+    ]);
+
+    const bounds = boundsAgg[0]
+      ? {
+          min: Number(boundsAgg[0].min) || 0,
+          max: Number(boundsAgg[0].max) || 0,
+          totalCatalogCount: boundsAgg[0].count || 0,
+        }
+      : { min: 0, max: 0, totalCatalogCount: 0 };
+
+    res.json({
+      success: true,
+      products,
+      total: products.length,
+      priceRange: { min: bounds.min, max: bounds.max },
+      totalCatalogCount: bounds.totalCatalogCount,
+    });
+  } catch (error) {
+    console.log(error);
+    res.json({ success: false, message: error.message });
+  }
+};
 const removeProduct = async (req, res) => {
     try {
         await productModel.findByIdAndDelete(req.body.id)

@@ -1,6 +1,10 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 
-const Navbar = ({ setToken, sidebarOpen, setSidebarOpen }) => {
+const Navbar = ({ setToken, sidebarOpen, setSidebarOpen, adminProfile }) => {
+  const displayName = adminProfile?.name || 'Master Admin';
+  const displayEmail = adminProfile?.email || 'admin@gmail.com';
+  const initial = displayName.trim().charAt(0).toUpperCase() || 'A';
   return (
     <header className='sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 transition-all w-full'>
       <div className='flex items-center justify-between py-3 px-3.5 sm:px-8 w-full'>
@@ -41,16 +45,32 @@ const Navbar = ({ setToken, sidebarOpen, setSidebarOpen }) => {
             <span>API :4000</span>
           </div>
 
-          {/* Admin User Info */}
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-xs shadow-xs">
-              A
-            </div>
+          {/* Admin User Info (links to Admin Profile) */}
+          <Link
+            to="/profile"
+            className="flex items-center gap-2 hover:bg-slate-100 rounded-xl px-2 py-1 transition"
+            title="Edit Admin Profile"
+          >
+            {adminProfile?.avatar ? (
+              <img
+                src={adminProfile.avatar}
+                alt={displayName}
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover border border-slate-200 shadow-xs"
+              />
+            ) : (
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-xs shadow-xs">
+                {initial}
+              </div>
+            )}
             <div className="hidden sm:flex flex-col text-left">
-              <span className="text-xs font-bold text-slate-900 leading-tight">Master Admin</span>
-              <span className="text-[10px] text-slate-400 leading-tight">admin@gmail.com</span>
+              <span className="text-xs font-bold text-slate-900 leading-tight max-w-[140px] truncate">
+                {displayName}
+              </span>
+              <span className="text-[10px] text-slate-400 leading-tight max-w-[140px] truncate">
+                {displayEmail}
+              </span>
             </div>
-          </div>
+          </Link>
 
           {/* Logout Button */}
           <button

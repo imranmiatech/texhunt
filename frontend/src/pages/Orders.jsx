@@ -28,6 +28,8 @@ const Orders = () => {
                 status: order.status || "Order Placed",
                 payment: order.payment,
                 paymentMethod: order.paymentMethod || "Cash on Delivery",
+                paymentStatus: order.paymentStatus,
+                trxID: order.trxID,
                 date: order.date || Date.now(),
               });
             });
@@ -93,7 +95,21 @@ const Orders = () => {
                     </p>
                     <p className="text-xs text-gray-400">
                       Payment: <span className="text-gray-700">{item.paymentMethod}</span>
+                      <span
+                        className={`ml-2 px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                          item.payment
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-amber-50 text-amber-700"
+                        }`}
+                      >
+                        {item.payment ? "Paid" : "Unpaid"}
+                      </span>
                     </p>
+                    {item.trxID && (
+                      <p className="text-xs text-gray-400 mt-0.5">
+                        TrxID: <span className="font-mono text-gray-700">{item.trxID}</span>
+                      </p>
+                    )}
                   </div>
                 </div>
 

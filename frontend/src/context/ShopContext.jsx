@@ -15,6 +15,7 @@ const ShopContextProvider = (props) => {
   const [cartItems, setCartItems] = useState({});
   const [products, setProducts] = useState(defaultProducts);
   const [token, setToken] = useState('');
+  const [userProfile, setUserProfile] = useState(null);
   const navigate = useNavigate();
 
   const addToCart = async (itemId, size) => {
@@ -93,9 +94,40 @@ const ShopContextProvider = (props) => {
       const response = await axios.post(`${backendUrl}/api/cart/get`, {}, { headers: { token: authToken } });
       if (response.data.success) {
         setCartItems(response.data.cartData);
+      } else if (
+        response.data.authError ||
+        /invalid signature|jwt|token/i.test(response.data.message || "")
+      ) {
+        localStorage.removeItem("token");
+        setToken("");
       }
     } catch (error) {
       console.log(error);
+    }
+  };
+
+  const fetchUserProfile = async (authToken) => {
+    const activeToken = authToken || token;
+    if (!activeToken) {
+      setUserProfile(null);
+      return;
+    }
+    try {
+      const response = await axios.get(`${backendUrl}/api/user/profile`, {
+        headers: { token: activeToken },
+      });
+      if (response.data.success) {
+        setUserProfile(response.data.user);
+      } else if (
+        response.data.authError ||
+        /invalid signature|jwt|token/i.test(response.data.message || "")
+      ) {
+        localStorage.removeItem("token");
+        setToken("");
+        setUserProfile(null);
+      }
+    } catch (error) {
+      console.log("Profile fetch notice:", error.message);
     }
   };
 
@@ -110,6 +142,14 @@ const ShopContextProvider = (props) => {
       getUserCart(savedToken);
     }
   }, []);
+
+  useEffect(() => {
+    if (token) {
+      fetchUserProfile(token);
+    } else {
+      setUserProfile(null);
+    }
+  }, [token]);
 
   const updateQuantity = async (itemId, size, quantity) => {
     let cartData = structuredClone(cartItems);
@@ -159,6 +199,9 @@ const ShopContextProvider = (props) => {
     setToken,
     token,
     setCartItems,
+    userProfile,
+    setUserProfile,
+    fetchUserProfile,
   };
 
   return (

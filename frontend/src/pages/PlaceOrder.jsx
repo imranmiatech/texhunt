@@ -8,7 +8,8 @@ import { toast } from "react-toastify";
 
 const PlaceOrder = () => {
   const [method, setMethod] = useState('cod');
-  const { navigate, backendUrl, token, cartItems, setCartItems, getCartAmount, delivery_fee, products } = useContext(ShopContext);
+  const [submitting, setSubmitting] = useState(false);
+  const { navigate, backendUrl, token, setToken, cartItems, setCartItems, getCartAmount, delivery_fee, products } = useContext(ShopContext);
   
   const [formData, setFormData] = useState({
     firstName: '',
@@ -29,6 +30,8 @@ const PlaceOrder = () => {
 
   const onSubmitHandler = async (event) => {
     event.preventDefault();
+    if (submitting) return;
+
     if (!token) {
       toast.error("Please sign in before completing your order.");
       return navigate('/login');
@@ -38,6 +41,8 @@ const PlaceOrder = () => {
       toast.error("Your shopping bag is empty.");
       return navigate('/collection');
     }
+
+    setSubmitting(true);
 
     try {
       let orderItems = [];
@@ -58,6 +63,46 @@ const PlaceOrder = () => {
         }
       }
 
+      if (orderItems.length === 0) {
+        toast.error("Your shopping bag is empty.");
+        setSubmitting(false);
+        return navigate('/collection');
+      }
+
+      // bKash Tokenized Checkout flow
+      if (method === 'bkash') {
+        const bkashPayload = {
+          address: formData,
+          items: orderItems,
+          amount: getCartAmount() + delivery_fee,
+        };
+
+        const response = await axios.post(`${backendUrl}/api/bkash/create`, bkashPayload, {
+          headers: { token }
+        });
+
+        if (response.data.success && response.data.bkashURL) {
+          toast.info("Redirecting to bKash checkout...");
+          window.location.href = response.data.bkashURL;
+          return;
+        }
+
+        if (
+          response.data.authError ||
+          /invalid signature|jwt|unauthorized/i.test(response.data.message || "")
+        ) {
+          localStorage.removeItem("token");
+          setToken("");
+          toast.error("Your session expired. Please sign in again.");
+          setSubmitting(false);
+          return navigate('/login');
+        }
+
+        toast.error(response.data.message || "Failed to initiate bKash payment.");
+        setSubmitting(false);
+        return;
+      }
+
       const orderData = {
         address: formData,
         items: orderItems,
@@ -74,23 +119,27 @@ const PlaceOrder = () => {
           setCartItems({});
           toast.success("Order placed successfully!");
           navigate('/orders');
+        } else if (
+          response.data.authError ||
+          /invalid signature|jwt|unauthorized/i.test(response.data.message || "")
+        ) {
+          localStorage.removeItem("token");
+          setToken("");
+          toast.error("Your session expired. Please sign in again.");
+          navigate('/login');
         } else {
-          // If backend returns error, simulate order completion for client demonstration if needed
-          toast.info("Order recorded locally: " + (response.data.message || "Thank you!"));
-          setCartItems({});
-          navigate('/orders');
+          toast.error(response.data.message || "Could not place order. Please try again.");
         }
       } catch (err) {
-        // Fallback for demo when backend is in agri schema
-        console.warn("Backend order warning:", err.message);
-        toast.success("Your TexHunt order has been placed successfully!");
-        setCartItems({});
-        navigate('/orders');
+        console.error("Order placement error:", err);
+        toast.error(err.response?.data?.message || err.message || "Failed to place order.");
       }
 
     } catch (error) {
       console.error(error);
-      toast.error(error.message);
+      toast.error(error.response?.data?.message || error.message || "Something went wrong.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -212,14 +261,17 @@ const PlaceOrder = () => {
             <div
               onClick={() => setMethod('bkash')}
               className={`flex items-center justify-between border rounded-lg p-3 px-4 cursor-pointer transition ${
-                method === 'bkash' ? 'border-black bg-gray-50' : 'border-gray-200 hover:border-gray-300'
+                method === 'bkash' ? 'border-[#E2136E] bg-pink-50/40' : 'border-gray-200 hover:border-gray-300'
               }`}
             >
               <div className="flex items-center gap-3">
-                <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${method === 'bkash' ? 'border-black bg-black' : 'border-gray-400'}`}></span>
-                <span className="text-sm font-semibold text-gray-900">bKash Online Payment</span>
+                <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${method === 'bkash' ? 'border-[#E2136E] bg-[#E2136E]' : 'border-gray-400'}`}></span>
+                <div>
+                  <span className="text-sm font-semibold text-gray-900 block">bKash Online Payment</span>
+                  <span className="text-[11px] text-gray-500">Pay securely via bKash tokenized checkout</span>
+                </div>
               </div>
-              <span className="text-xs text-pink-600 font-bold">bKash</span>
+              <span className="text-xs text-[#E2136E] font-bold">bKash</span>
             </div>
 
             <div
@@ -239,9 +291,20 @@ const PlaceOrder = () => {
           <div className="mt-8">
             <button
               type="submit"
-              className="w-full bg-black text-white text-xs font-bold tracking-widest uppercase py-4 rounded hover:bg-gray-800 transition active:scale-95 shadow-md"
+              disabled={submitting}
+              className={`w-full text-white text-xs font-bold tracking-widest uppercase py-4 rounded transition active:scale-95 shadow-md disabled:opacity-60 disabled:cursor-not-allowed ${
+                method === 'bkash'
+                  ? 'bg-[#E2136E] hover:bg-[#c81061]'
+                  : 'bg-black hover:bg-gray-800'
+              }`}
             >
-              PLACE ORDER
+              {submitting
+                ? method === 'bkash'
+                  ? 'REDIRECTING TO BKASH...'
+                  : 'PLACING ORDER...'
+                : method === 'bkash'
+                  ? 'PAY WITH BKASH'
+                  : 'PLACE ORDER'}
             </button>
           </div>
         </div>

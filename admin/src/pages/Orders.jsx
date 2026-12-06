@@ -61,9 +61,11 @@ const Orders = ({ token }) => {
     const matchesStatus = statusFilter === "All" || order.status === statusFilter;
     const customerName = `${order.address?.firstName || ""} ${order.address?.lastName || ""}`.toLowerCase();
     const phone = (order.address?.phone || "").toString();
+    const trxId = (order.trxID || "").toLowerCase();
     const matchesSearch =
       customerName.includes(searchTerm.toLowerCase()) ||
-      phone.includes(searchTerm);
+      phone.includes(searchTerm) ||
+      trxId.includes(searchTerm.toLowerCase());
     return matchesStatus && matchesSearch;
   });
 
@@ -158,7 +160,7 @@ const Orders = ({ token }) => {
               setSearchTerm(e.target.value);
               setCurrentPage(1);
             }}
-            placeholder="Search name or phone..."
+            placeholder="Search name, phone, or TrxID..."
             className="w-full pl-9 pr-3 py-1.5 sm:py-2 bg-slate-50 border border-slate-200 rounded-lg sm:rounded-xl text-xs sm:text-sm text-slate-800 outline-none focus:border-slate-900 transition"
           />
         </div>
@@ -258,13 +260,23 @@ const Orders = ({ token }) => {
                       {currency}{order.amount}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 lg:mt-1.5 text-xs">
+                  <div className="flex items-center gap-2 lg:mt-1.5 text-xs flex-wrap">
                     <span className="text-slate-500 text-[11px] sm:text-xs">{order.paymentMethod}</span>
                     <span className="text-slate-300">•</span>
                     <span className={`font-semibold text-[11px] sm:text-xs ${order.payment ? 'text-emerald-600' : 'text-amber-600'}`}>
-                      {order.payment ? 'Paid' : 'Unpaid (COD)'}
+                      {order.payment
+                        ? 'Paid'
+                        : order.paymentMethod === 'bKash'
+                          ? (order.paymentStatus || 'Pending')
+                          : 'Unpaid (COD)'}
                     </span>
                   </div>
+                  {order.trxID && (
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      <strong className="text-slate-700">TrxID:</strong>{' '}
+                      <span className="font-mono text-slate-800">{order.trxID}</span>
+                    </p>
+                  )}
                 </div>
 
                 <div>
