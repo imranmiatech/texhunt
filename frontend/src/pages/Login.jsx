@@ -75,7 +75,7 @@ const Login = () => {
               value={name}
               className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-sm outline-none focus:border-black transition"
               type="text"
-              placeholder="e.g. Imran Hossain"
+              placeholder="e.g. Imtiaz Anan"
               required
             />
           </div>
