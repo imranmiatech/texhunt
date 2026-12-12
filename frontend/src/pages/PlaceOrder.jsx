@@ -273,19 +273,6 @@ const PlaceOrder = () => {
               </div>
               <span className="text-xs text-[#E2136E] font-bold">bKash</span>
             </div>
-
-            <div
-              onClick={() => setMethod('nogod')}
-              className={`flex items-center justify-between border rounded-lg p-3 px-4 cursor-pointer transition ${
-                method === 'nogod' ? 'border-black bg-gray-50' : 'border-gray-200 hover:border-gray-300'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${method === 'nogod' ? 'border-black bg-black' : 'border-gray-400'}`}></span>
-                <span className="text-sm font-semibold text-gray-900">Nagad Mobile Wallet</span>
-              </div>
-              <span className="text-xs text-orange-600 font-bold">Nagad</span>
-            </div>
           </div>
 
           <div className="mt-8">

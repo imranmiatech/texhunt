@@ -9,7 +9,6 @@ const Navbar = () => {
   const userMenuRef = useRef(null);
 
   const {
-    setShowSearch,
     getCartCount,
     navigate,
     token,
@@ -111,19 +110,6 @@ const Navbar = () => {
 
           {/* Right Action Icons */}
           <div className="flex items-center gap-3 sm:gap-5 md:gap-6">
-            {/* Search Button */}
-            <button
-              onClick={() => setShowSearch(true)}
-              aria-label="Search clothing"
-              className="p-2 rounded-full hover:bg-gray-100 transition active:scale-95"
-            >
-              <img
-                src={assets.search_icon}
-                alt="Search"
-                className="w-4 sm:w-5 opacity-80 hover:opacity-100"
-              />
-            </button>
-
             {/* User Account / Dropdown (Touch & Click Friendly) */}
             <div className="relative" ref={userMenuRef}>
               <button
